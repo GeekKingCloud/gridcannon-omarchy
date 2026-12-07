@@ -28,7 +28,7 @@ WORK = OUT / 'harness'
 (WORK / 'Plugin').mkdir(parents=True)
 for name in ['Commons', 'Ui']:
     shutil.copytree(TARGET / 'shell' / name, WORK / name)
-for name in ['manifest.json', 'BarWidget.qml', 'CannonButton.qml', 'engine.mjs']:
+for name in ['manifest.json', 'BarWidget.qml', 'CannonButton.qml', 'CardFace.qml', 'engine.mjs']:
     shutil.copy(ROOT / name, WORK / 'Plugin' / name)
 shutil.copy(ROOT / 'test/native/shell.qml', WORK / 'shell.qml')
 subprocess.run(['node', str(ROOT / 'test/native/fixtures.mjs'), str(WORK / 'fixtures.json')], check=True)
@@ -86,13 +86,31 @@ try:
     ipc('test', 'action', 22)  # Keep deal
     ipc('test', 'action', 21)  # Draw
     assert snapshot()['game'] == fixtures['states'][1], 'QML game state differs from the Node engine'
+    compact = json.loads(ipc('test', 'popup'))
+    # Card faces keep a small gap, scaled with the type, between rank and suit.
+    assert compact['suit'] and compact['gap'] >= 1, compact
+    # F switches to big mode: a large centred panel with the same game, scaled up.
+    ipc('test', 'text', 'f')
+    big = wait_for(lambda: (b := json.loads(ipc('test', 'big')))['mapped'] and b, 'big mode to map')
+    assert ipc('geekkingcloud.gridcannon', 'isBig') == 'true' and ipc('geekkingcloud.gridcannon', 'isOpen') == 'true'
+    assert big['width'] > compact['width'] * 1.2 and big['font'] > compact['font'] and big['gap'] > compact['gap'], (compact, big)
+    card = big['card']
+    assert card['width'] <= card['screenWidth'] and card['height'] <= card['screenHeight'], card
+    assert card['height'] >= card['screenHeight'] * .75, f'big mode should fill most of the screen: {card}'
+    assert snapshot()['game'] == fixtures['states'][1], 'big mode changed the game'
+    ipc('test', 'action', 21)  # Draw from big mode
+    played = snapshot()['game']
+    ipc('geekkingcloud.gridcannon', 'toggleBig')
+    wait_for(lambda: json.loads(ipc('test', 'popup'))['mapped'] and not json.loads(ipc('test', 'big'))['mapped'],
+             'the compact popup to return')
+    assert snapshot()['game'] == played and not snapshot()['big'], 'compact mode lost the game'
     ipc('geekkingcloud.gridcannon', 'close')
     wait_for(lambda: not snapshot()['opened'], 'the popup to close')
     time.sleep(.5)
     # QML warnings are "WARN scene"; plain WARNs are Commons probing an absent hyprctl.
     problems = [line for line in LOG.read_text().splitlines() if ' ERROR' in line or 'WARN scene' in line]
     assert not problems, '\n'.join(problems)
-    print(f'SMOKE_PASS ({SUPPORTED[head]}): bar widget and game popup loaded, played two actions and closed without QML errors')
+    print(f'SMOKE_PASS ({SUPPORTED[head]}): bar widget and game popup loaded, played in compact and big mode, switched between them and closed without QML errors')
 finally:
     for p in reversed(processes):
         p.terminate()

@@ -11,6 +11,9 @@ import {
   damage,
   lanes,
   kills,
+  label,
+  rankLabel,
+  suitLabel,
 } from "../engine.mjs";
 const c = (rank, suit = "S") => ({ rank, suit, id: `${suit}${rank}` });
 const r = (rank, suit = "S", armour = 0) => ({
@@ -406,4 +409,16 @@ test("classic hard reset and empty-deck refill use distinct shame rules", () => 
     next.deck.map((c) => c.rank),
     [2, 4],
   );
+});
+
+test("card labels split into rank and suit and join back unchanged", () => {
+  for (const [card, rank, suit] of [[c(9, "H"), "9", "♥"], [c(10, "D"), "10", "♦"], [c(1, "S"), "A", "♠"],
+    [c(13, "C"), "K", "♣"], [{ rank: 0, suit: "X", id: "X0" }, "Joker", "✦"]]) {
+    assert.equal(rankLabel(card), rank);
+    assert.equal(suitLabel(card), suit);
+    assert.equal(label(card), rank + suit);
+  }
+  assert.equal(rankLabel(undefined), "Empty");
+  assert.equal(suitLabel(undefined), "");
+  assert.equal(label(undefined), "Empty");
 });

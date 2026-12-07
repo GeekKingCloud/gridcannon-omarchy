@@ -7,10 +7,11 @@ export const suits = ["S", "H", "C", "D"];
 export const symbols = { S: "♠", H: "♥", C: "♣", D: "♦", X: "✦" };
 export const color = (c) => (["H", "D"].includes(c?.suit) ? "red" : "black");
 export const top = (stack) => stack[stack.length - 1];
-export const label = (c) =>
-  c
-    ? `${{ 0: "Joker", 1: "A", 11: "J", 12: "Q", 13: "K" }[c.rank] ?? c.rank}${symbols[c.suit]}`
-    : "Empty";
+// Rank and suit apart, for card faces that set a gap between them.
+export const rankLabel = (c) =>
+  c ? `${{ 0: "Joker", 1: "A", 11: "J", 12: "Q", 13: "K" }[c.rank] ?? c.rank}` : "Empty";
+export const suitLabel = (c) => (c ? symbols[c.suit] : "");
+export const label = (c) => `${rankLabel(c)}${suitLabel(c)}`;
 export const royal = (c) => c?.rank >= 11;
 export const special = (c) => c?.rank < 2;
 // Clockwise: north left-to-right, east top-to-bottom, south right-to-left, west bottom-to-top.
