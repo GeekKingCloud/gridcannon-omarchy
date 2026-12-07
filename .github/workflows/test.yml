@@ -26,17 +26,26 @@ jobs:
         run: npm test
 
   qml:
-    name: QML smoke (20m)
+    name: QML smoke ${{ matrix.omarchy }} (20m)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # The plugin targets Omarchy v4.0.4, which shipped on Qt 6.11 / Quickshell 0.3.1.
-    # Pin a dated Arch snapshot of that stack; Qt 6.12 shadows the release's Color singleton.
+    # Each Omarchy release with the Qt/Quickshell it shipped on, from a dated Arch snapshot.
     container: archlinux:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - omarchy: v4.6.0
+            ref: 1b37ae97a9c2f52ed8ad156182f6b6505175d10e
+            archive: 2026/12/05  # Qt 6.12.1, Quickshell 0.3.2
+          - omarchy: v4.0.4
+            ref: c668141e9c42b13c80c9ca4ea108e11708c5e8a5
+            archive: 2026/09/16  # Qt 6.11.2, Quickshell 0.3.1
 
     steps:
       - name: Install Quickshell, Sway, Node and Python
         run: |
-          echo 'Server = https://archive.archlinux.org/repos/2026/09/16/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+          echo 'Server = https://archive.archlinux.org/repos/${{ matrix.archive }}/$repo/os/$arch' > /etc/pacman.d/mirrorlist
           pacman -Syyuu --noconfirm --needed quickshell sway nodejs python git
           # Containers lack CAP_SYS_NICE; exec of the capability-tagged binary is refused.
           setcap -r /usr/bin/sway
@@ -45,11 +54,11 @@ jobs:
 
       - uses: actions/checkout@v6
 
-      - name: Check out Omarchy v4.0.4
+      - name: Check out Omarchy ${{ matrix.omarchy }}
         uses: actions/checkout@v6
         with:
           repository: basecamp/omarchy
-          ref: c668141e9c42b13c80c9ca4ea108e11708c5e8a5
+          ref: ${{ matrix.ref }}
           path: .omarchy
 
       - name: Qt engine parity

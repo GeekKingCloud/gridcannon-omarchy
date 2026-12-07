@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Headless smoke: the bar widget and game popup load and play in real Quickshell.
 
-Usage: python3 test/smoke/run.py /path/to/omarchy-v4.0.4
+Usage: python3 test/smoke/run.py /path/to/omarchy-checkout
 Runs a private headless Sway (no live desktop changes) and fails on any QML
 error or warning, a popup that never maps, or engine state that differs from Node.
-Needs the Qt/Quickshell of that release (Qt 6.11, Quickshell 0.3.1): under Qt
-6.12 the pinned Commons `Color` singleton is shadowed, so CI uses a dated Arch
-snapshot (see .github/workflows/test.yml).
+The checkout must be a supported release, run on that release's Qt/Quickshell:
+v4.6.0 on Qt 6.12, v4.0.4 on Qt 6.11 / Quickshell 0.3.1. CI runs both in dated
+Arch snapshots (see .github/workflows/test.yml).
 """
 import json
 import os
@@ -19,8 +19,9 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = Path(sys.argv[1]).resolve()
-PIN = 'c668141e9c42b13c80c9ca4ea108e11708c5e8a5'
-assert subprocess.check_output(['git', '-C', str(TARGET), 'rev-parse', 'HEAD'], text=True).strip() == PIN
+SUPPORTED = {'1b37ae97a9c2f52ed8ad156182f6b6505175d10e': 'v4.6.0', 'c668141e9c42b13c80c9ca4ea108e11708c5e8a5': 'v4.0.4'}
+head = subprocess.check_output(['git', '-C', str(TARGET), 'rev-parse', 'HEAD'], text=True).strip()
+assert head in SUPPORTED, f'Omarchy {head} is not a supported release: {SUPPORTED}'
 OUT = ROOT / 'test-results' / 'smoke'
 shutil.rmtree(OUT, ignore_errors=True)
 WORK = OUT / 'harness'
@@ -91,7 +92,7 @@ try:
     # QML warnings are "WARN scene"; plain WARNs are Commons probing an absent hyprctl.
     problems = [line for line in LOG.read_text().splitlines() if ' ERROR' in line or 'WARN scene' in line]
     assert not problems, '\n'.join(problems)
-    print('SMOKE_PASS: bar widget and game popup loaded, played two actions and closed without QML errors')
+    print(f'SMOKE_PASS ({SUPPORTED[head]}): bar widget and game popup loaded, played two actions and closed without QML errors')
 finally:
     for p in reversed(processes):
         p.terminate()
