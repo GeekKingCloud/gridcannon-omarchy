@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Io
 import qs.Commons
 import qs.Ui
 import "engine.mjs" as Engine
@@ -7,6 +8,20 @@ Panel {
   id: root
   moduleName: "geekkingcloud.gridcannon"
   ipcTarget: "geekkingcloud.gridcannon"
+  manageIpc: false
+  function quitGame() { close(); quitProcess.running = true }
+  IpcHandler {
+    target: "geekkingcloud.gridcannon"
+    function open(): void { root.open() }
+    function close(): void { root.close() }
+    function toggle(): void { root.toggle() }
+    function quit(): void { root.quitGame() }
+    function isOpen(): string { return root.opened ? "true" : "false" }
+  }
+  Process {
+    id: quitProcess
+    command: ["omarchy", "plugin", "disable", "geekkingcloud.gridcannon"]
+  }
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
   // The session outlives the popup, but not shell reload/plugin removal.
@@ -137,8 +152,11 @@ Panel {
     id: button
     anchors.fill: parent
     bar: root.bar
-    tooltipText: "Grid Cannon"
-    onPressed: function(code) { if (code === Qt.LeftButton) root.toggle() }
+    tooltipText: "Grid Cannon · left click play · right click quit"
+    onPressed: function(code) {
+      if (code === Qt.LeftButton) root.toggle()
+      else if (code === Qt.RightButton) root.quitGame()
+    }
     iconComponent: Component {
       Grid {
         columns: 3
@@ -168,6 +186,12 @@ Panel {
     contentHeight: fittedContentHeight(content.implicitHeight, Style.space(760))
     PanelKeyCatcher {
       id: keys
+    Shortcut {
+      sequence: "Ctrl+Q"
+      context: Qt.WindowShortcut
+      enabled: root.opened
+      onActivated: root.quitGame()
+    }
       anchors.fill: parent
       onCloseRequested: root.dismissLayer()
       onTabRequested: function(direction) { root.tab(direction) }
@@ -307,7 +331,7 @@ Panel {
           Text {
             visible: !root.helpOpen && !root.confirmation
             width: parent.width
-            text: "D draw · 1–9 grid · Tab/Enter select · ? rules · Esc close"
+            text: "D draw · 1–9 grid · Tab/Enter select · ? rules · Esc close · Ctrl+Q quit"
             color: Color.muted
             font.family: Style.font.family
             font.pixelSize: Style.font.caption

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ $(omarchy-shell geekkingcloud.gridcannon isOpen 2>/dev/null || true) == true ]]; then
+  omarchy-shell geekkingcloud.gridcannon close
+else
+  exec hyprctl eval 'hl.dispatch(hl.dsp.window.close())'
+fi
