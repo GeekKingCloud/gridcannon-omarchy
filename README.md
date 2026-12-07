@@ -93,13 +93,15 @@ No build/install step is needed for production. Development requires Node 22+, P
 npm test
 npm run test:qt
 # Pass a local Omarchy checkout at exactly v4.0.4:
+npm run test:smoke -- /path/to/omarchy-v4.0.4
 npm run test:native -- /path/to/omarchy-v4.0.4
 bash /path/to/omarchy-v4.0.4/bin/omarchy-plugin-validate .
 ```
 
 - `engine.mjs` is the single canonical ESM engine imported by Node and QML. Narrow Qt compatibility changes avoid missing `structuredClone`, `at`, and `flatMap` APIs without maintaining a second implementation.
 - Node tests verify rules, invalid-action atomicity, all firing lanes, terminal states, the corrected pending-card regression, and 24 seeded full-deck simulations.
-- Qt parity replays **6,537 complete-result calls** recorded from those suites inside real Quickshell. Its mutation check must reject a deliberately broken twelfth-kill condition. Tests fail on absent completion markers, runtime/load errors, or mismatches.
+- The smoke test loads the bar widget and game popup in real Quickshell on a private headless Sway, plays two actions, and fails on any QML error or warning. It needs the release's Qt 6.11 / Quickshell 0.3.1: Qt 6.12 shadows the v4.0.4 `Color` singleton. CI (`.github/workflows/test.yml`) runs the Node tests, Qt parity and this smoke (in a dated Arch snapshot) behind one `Required tests` job; the native and full-shell harnesses stay local.
+- Qt parity replays **6,560 complete-result calls** recorded from those suites inside real Quickshell. Its mutation check must reject a deliberately broken twelfth-kill condition. Tests fail on absent completion markers, runtime/load errors, or mismatches.
 - The native harness freezes the whole production candidate with unmodified `Ui` and `Commons` from the pinned release, then starts an isolated headless Sway session. It drives actual QML actions, a QtTest mouse event through a real card MouseArea, and native keyboard input, tests the full softlock sequence and 54-card conservation, extraction, classic reset/refill, victory, opening replacement, confirmation, modes, Escape/reopen preservation, live palette changes, four bar edges and larger fonts. Harness IPC/fixtures exist only in `test/`, not production.
 - Screenshots, logs and source-file hashes go under ignored `test-results/native/`. Tests stop only their own compositor/Quickshell/input processes. Runtime directories are local test artifacts. The old browser UI/server and browser tests were removed rather than shipping a dual UI.
 
@@ -113,4 +115,4 @@ The candidate passes local component and full-shell smoke testing, **not accepta
 
 Production: `manifest.json`, `BarWidget.qml`, `CannonButton.qml`, `engine.mjs`, `gridcannon-launch`, `gridcannon-close`, `gridcannon.desktop`.
 
-Tests: `test/engine.test.mjs`, `test/simulation.test.mjs`, `test/qt/`, `test/native/`, `test/full-shell/`.
+Tests: `test/engine.test.mjs`, `test/simulation.test.mjs`, `test/qt/`, `test/smoke/`, `test/native/`, `test/full-shell/`.

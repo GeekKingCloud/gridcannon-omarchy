@@ -1,0 +1,79 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: Engine (10m)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Engine and simulation tests
+        run: npm test
+
+  qml:
+    name: QML smoke (20m)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The plugin targets Omarchy v4.0.4, which shipped on Qt 6.11 / Quickshell 0.3.1.
+    # Pin a dated Arch snapshot of that stack; Qt 6.12 shadows the release's Color singleton.
+    container: archlinux:latest
+
+    steps:
+      - name: Install Quickshell, Sway, Node and Python
+        run: |
+          echo 'Server = https://archive.archlinux.org/repos/2026/09/16/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+          pacman -Syyuu --noconfirm --needed quickshell sway nodejs python git
+          # Containers lack CAP_SYS_NICE; exec of the capability-tagged binary is refused.
+          setcap -r /usr/bin/sway
+          # The workspace belongs to the runner user, not the container's root.
+          git config --global --add safe.directory '*'
+
+      - uses: actions/checkout@v6
+
+      - name: Check out Omarchy v4.0.4
+        uses: actions/checkout@v6
+        with:
+          repository: basecamp/omarchy
+          ref: c668141e9c42b13c80c9ca4ea108e11708c5e8a5
+          path: .omarchy
+
+      - name: Qt engine parity
+        run: python3 test/qt/run.py --mutation
+
+      - name: Widget and game popup smoke
+        run: python3 test/smoke/run.py .omarchy
+
+  required:
+    name: Required tests
+    runs-on: ubuntu-latest
+    needs:
+      - engine
+      - qml
+    if: always()
+    steps:
+      - name: Check required jobs
+        run: |
+          if [[ '${{ needs.engine.result }}' != 'success' ]]; then
+            echo 'engine failed'
+            exit 1
+          fi
+
+          if [[ '${{ needs.qml.result }}' != 'success' ]]; then
+            echo 'qml failed'
+            exit 1
+          fi

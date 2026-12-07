@@ -75,6 +75,10 @@ ShellRoot {
       return JSON.stringify({cells:cells, hand:findItem("gridcannon-hand").color.toString(),
         pending:game.game.pending, neutral:Color.popups.text.toString()})
     }
+    function popup(): string {
+      var cell = findItem("gridcannon-cell-0")
+      return JSON.stringify({mapped:cell.QsWindow.window.backingWindowVisible, width:cell.width, text:cell.text})
+    }
     function click(id: int): void {
       var item = findItem("gridcannon-cell-" + id)
       mouseDriver.mouseClick(item, item.width/2, item.height/2)
