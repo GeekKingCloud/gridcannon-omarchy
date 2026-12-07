@@ -8,29 +8,27 @@ Targets **Omarchy v4.0.4** (`c668141e9c42b13c80c9ca4ea108e11708c5e8a5`). This is
 
 Requires Omarchy's Quickshell shell/plugin system from the target release and its normal dependencies. An older Waybar-only Omarchy installation is not supported. Review this unsandboxed in-process plugin before enabling it.
 
-For a reviewed **local checkout**, copy only the production files into a new plugin directory (do not overwrite an existing installation):
+For a reviewed **local checkout**, install the plugin and app launcher:
 
 ```sh
 plugin="$HOME/.config/omarchy/plugins/geekkingcloud.gridcannon"
-mkdir -p "$(dirname "$plugin")"
+mkdir -p "$(dirname "$plugin")" "$HOME/.local/bin" "$HOME/.local/share/applications"
 mkdir "$plugin"
 cp manifest.json BarWidget.qml CannonButton.qml engine.mjs README.md LICENSE "$plugin/"
+cp gridcannon-launch "$HOME/.local/bin/gridcannon"
+cp gridcannon-close "$HOME/.local/bin/gridcannon-close"
+chmod +x "$HOME/.local/bin/gridcannon" "$HOME/.local/bin/gridcannon-close"
+cp gridcannon.desktop "$HOME/.local/share/applications/gridcannon.desktop"
 omarchy plugin validate "$plugin"
 omarchy-shell shell rescanPlugins
-omarchy plugin enable geekkingcloud.gridcannon
+omarchy plugin disable geekkingcloud.gridcannon
 ```
 
-The widget defaults to the right bar section; move it through Omarchy's bar settings. Click the grid icon to toggle it. While enabled, its IPC target also supports:
+Launch **Grid Cannon** from the app launcher, or run `gridcannon`. This enables the bar widget for the session and opens its compact popup. Left-click the grid icon or press **Super+W** to close the popup while leaving Grid Cannon in the bar; launch it again or left-click to reopen. Right-click the icon, or press **Ctrl+Q** while the popup is open, to quit. Quitting disables the plugin, removes its bar icon, and discards the in-memory game. The plugin stays disabled at the next login until you launch the app again.
 
-```sh
-omarchy-shell geekkingcloud.gridcannon open
-omarchy-shell geekkingcloud.gridcannon close
-omarchy-shell geekkingcloud.gridcannon toggle
-```
+While running, IPC also supports `open`, `close`, `toggle`, `quit`, and `isOpen` on `geekkingcloud.gridcannon`. Removing the plugin itself is a separate action: `omarchy plugin remove geekkingcloud.gridcannon` (interactive confirmation). No service, runtime Node dependency, or saved-game file is installed.
 
-Remove using `omarchy plugin remove geekkingcloud.gridcannon` (interactive confirmation). For a copied local directory, Omarchy keeps a hidden `.geekkingcloud.gridcannon.bak.*` backup beside the removed plugin; it is not registered or loaded. Disabling/removing/unloading ends the in-memory game. No daemon, service, theme files or persistent saved-game files require cleanup. The full-shell smoke test exercises installation/removal only in a disposable test HOME. No installation on the owner's machine or publication has been performed.
-
-Closing and reopening the popup preserves the game, pending card and ploy selection because state belongs to the persistent bar widget, not the popup. A shell restart, plugin reload, or removing the widget discards that state. New game and mode changes require confirmation. There is no undo, timer or leaderboard.
+New game and mode changes require confirmation. There is no undo, timer, or leaderboard.
 
 ## Controls
 
@@ -40,7 +38,7 @@ Closing and reopening the popup preserves the game, pending card and ploy select
 - **Extract:** select a grid stack. **Reassign:** select a source and then a distinct legal destination; **Escape** or **Cancel** cancels the selection without spending the ploy.
 - A blocked number with no revised ploys can be clicked onto a highlighted royal as **armour**. In classic mode, **Hard reset** selects a stack to recycle while shaming the blocked card; **Recycle** selects a stack when the deck is empty.
 - **N:** request a new game. **Mode:** request switching Classic/Revised. Confirmation defaults to Cancel; **Tab / arrows** change the choice, **Enter** activates it, **Y** confirms, **Escape** cancels.
-- **? / Rules:** native help. Arrow keys or wheel scroll long help. **Escape** dismisses confirmation, help, selection, then popup in that order.
+- **? / Rules:** native help. Arrow keys or wheel scroll long help. **Escape** dismisses confirmation, help, selection, then popup in that order. **Ctrl+Q** quits the game and removes its bar icon.
 
 ## Rules
 
@@ -113,6 +111,6 @@ The candidate passes local component and full-shell smoke testing, **not accepta
 
 ## Files
 
-Production: `manifest.json`, `BarWidget.qml`, `CannonButton.qml`, `engine.mjs`.
+Production: `manifest.json`, `BarWidget.qml`, `CannonButton.qml`, `engine.mjs`, `gridcannon-launch`, `gridcannon-close`, `gridcannon.desktop`.
 
 Tests: `test/engine.test.mjs`, `test/simulation.test.mjs`, `test/qt/`, `test/native/`, `test/full-shell/`.

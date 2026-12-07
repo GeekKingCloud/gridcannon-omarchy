@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Grid Cannon
+Comment=Play Grid Cannon
+Exec=gridcannon
+Icon=applications-games
+Categories=Game;CardGame;
+Terminal=false
+StartupNotify=true
