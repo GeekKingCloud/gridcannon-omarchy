@@ -401,28 +401,47 @@ Panel {
               }
             }
           }
+          // Hand and counts, a word space after each label and three between
+          // fields, so a broad suit glyph keeps clear of "Deck" like any word.
           Flow {
+            objectName: "gridcannon-status"
             visible: !root.helpOpen && !root.confirmation
             width: parent.width
-            spacing: keys.px(Style.spacing.md)
-            Text {
-              text: "Hand:"
-              color: Commons.Color.popups.text
+            spacing: 3 * spaceMetrics.advanceWidth
+            TextMetrics {
+              id: spaceMetrics
               font.family: Style.font.family
               font.pixelSize: keys.px(Style.font.body)
+              text: " "
             }
-            CardFace {
-              objectName: "gridcannon-hand"
-              rank: root.game.pending ? Engine.rankLabel(root.game.pending) : "—"
-              suit: Engine.suitLabel(root.game.pending)
-              color: root.cardInk(root.game.pending)
-              pixelSize: keys.px(Style.font.body)
+            Row {
+              spacing: spaceMetrics.advanceWidth
+              Text {
+                text: "Hand:"
+                color: Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: keys.px(Style.font.body)
+              }
+              CardFace {
+                objectName: "gridcannon-hand"
+                rank: root.game.pending ? Engine.rankLabel(root.game.pending) : "—"
+                suit: Engine.suitLabel(root.game.pending)
+                color: root.cardInk(root.game.pending)
+                pixelSize: keys.px(Style.font.body)
+              }
             }
-            Text {
-              text: "Deck: " + root.game.deck.length + (root.game.mode === "revised" ? "   Aces: " + root.game.ploys.filter(c => c.rank === 1).length + "   Jokers: " + root.game.ploys.filter(c => c.rank === 0).length : "   Shame: " + root.game.shame.length)
-              color: Commons.Color.popups.text
-              font.family: Style.font.family
-              font.pixelSize: keys.px(Style.font.body)
+            Repeater {
+              model: ["Deck: " + root.game.deck.length].concat(root.game.mode === "revised"
+                ? ["Aces: " + root.game.ploys.filter(c => c.rank === 1).length, "Jokers: " + root.game.ploys.filter(c => c.rank === 0).length]
+                : ["Shame: " + root.game.shame.length])
+              Text {
+                required property string modelData
+                objectName: "gridcannon-count"
+                text: modelData
+                color: Commons.Color.popups.text
+                font.family: Style.font.family
+                font.pixelSize: keys.px(Style.font.body)
+              }
             }
           }
           Text {

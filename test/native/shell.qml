@@ -98,6 +98,37 @@ ShellRoot {
       }
       throw new Error("Missing big view")
     }
+    // Grabs each card face and the hand line of the view on show into dir, for
+    // the smoke to measure the rendered ink. Returns what it grabbed; the PNGs
+    // land asynchronously.
+    function grabFaces(dir: string): string {
+      var view = game.view, shots = []
+      function grab(item, name, extra) {
+        var shot = {name:name, file:dir + "/" + name + ".png", width:item.width, height:item.height,
+                    dpr:item.QsWindow.window.devicePixelRatio}
+        for (var key in extra) shot[key] = extra[key]
+        item.grabToImage(function(result) { result.saveToFile(shot.file) })
+        shots.push(shot)
+      }
+      function card(face, name) {
+        var suit = mouseDriver.findChild(face, "gridcannon-suit")
+        if (!suit.visible) return
+        grab(face, name, {rank:face.rank, suit:face.suit, rankWidth:mouseDriver.findChild(face, "gridcannon-rank").width,
+                          suitWidth:suit.width, optical:(face.opticalCentres || {})[face.suit] ?? .5,
+                          shift:suit.y, rankCentre:face.rankCentre, suitCentre:face.suitCentre})
+      }
+      for (var id = 0; id < 21; id++) {
+        var cell = mouseDriver.findChild(view, "gridcannon-cell-" + id)
+        if (cell && cell.visible) card(mouseDriver.findChild(cell, "gridcannon-face"), "cell-" + id)
+      }
+      var hand = mouseDriver.findChild(view, "gridcannon-hand")
+      card(hand, "hand")
+      var status = mouseDriver.findChild(view, "gridcannon-status"), counts = []
+      for (var i = 0; i < status.children.length; i++)
+        if (status.children[i].objectName === "gridcannon-count") counts.push(status.children[i].x)
+      grab(status, "status", {counts:counts})
+      return JSON.stringify(shots)
+    }
     function text(value: string): void { game.shortcut(value) }
     function click(id: int): void {
       var item = findItem("gridcannon-cell-" + id)
