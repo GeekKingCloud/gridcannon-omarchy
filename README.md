@@ -2,7 +2,7 @@
 
 A **native Quickshell bar plugin** adapting Gridcannon by Tom Francis. A quiet 3×3 board with thin live-theme borders, twelve surrounding royal slots, and mouse/keyboard controls. No WebView, browser, web server, service, runtime Node dependency, remote assets, analytics, or copied card artwork.
 
-Targets **Omarchy v4.0.4** (`c668141e9c42b13c80c9ca4ea108e11708c5e8a5`). This is an independent local candidate, not an official Omarchy component or a published release. The native `Panel` / `BarIconButton` / `KeyboardPanel` integration follows the [Snake plugin pattern](https://github.com/jhgundersen/omarchy-snake-plugin/blob/2e5afd4adc2a19e56be621561663fa9a7a79ffc3/Panel.qml). Colours, borders, fonts and scale come from Omarchy's live `Color`, `Border` and `Style` objects, not a bundled palette.
+Targets **Omarchy v4.6.0** (`1b37ae97a9c2f52ed8ad156182f6b6505175d10e`, Qt 6.12) and still runs on **v4.0.4** (`c668141e9c42b13c80c9ca4ea108e11708c5e8a5`, Qt 6.11). This is an independent local candidate, not an official Omarchy component or a published release. The native `Panel` / `BarIconButton` / `KeyboardPanel` integration follows the [Snake plugin pattern](https://github.com/jhgundersen/omarchy-snake-plugin/blob/2e5afd4adc2a19e56be621561663fa9a7a79ffc3/Panel.qml). Colours, borders, fonts and scale come from Omarchy's live `Color`, `Border` and `Style` objects, not a bundled palette; `Color` is always qualified as `Commons.Color`, as Omarchy itself does, because Qt 6.12's own `Color` shadows the bare name.
 
 ## Install and remove
 
@@ -92,14 +92,17 @@ No build/install step is needed for production. Development requires Node 22+, P
 ```sh
 npm test
 npm run test:qt
-# Pass a local Omarchy checkout at exactly v4.0.4:
+# Pass a local Omarchy checkout at exactly v4.6.0 (Qt 6.12) or v4.0.4 (Qt 6.11):
+npm run test:smoke -- /path/to/omarchy-v4.6.0
+# The native and full-shell harnesses are still pinned to v4.0.4:
 npm run test:native -- /path/to/omarchy-v4.0.4
 bash /path/to/omarchy-v4.0.4/bin/omarchy-plugin-validate .
 ```
 
 - `engine.mjs` is the single canonical ESM engine imported by Node and QML. Narrow Qt compatibility changes avoid missing `structuredClone`, `at`, and `flatMap` APIs without maintaining a second implementation.
 - Node tests verify rules, invalid-action atomicity, all firing lanes, terminal states, the corrected pending-card regression, and 24 seeded full-deck simulations.
-- Qt parity replays **6,537 complete-result calls** recorded from those suites inside real Quickshell. Its mutation check must reject a deliberately broken twelfth-kill condition. Tests fail on absent completion markers, runtime/load errors, or mismatches.
+- The smoke test loads the bar widget and game popup in real Quickshell on a private headless Sway, plays two actions, and fails on any QML error or warning. Run it on the Qt that release shipped with (v4.0.4's own `Ui` breaks on Qt 6.12). CI (`.github/workflows/test.yml`) runs the Node tests, Qt parity and this smoke for v4.6.0 and v4.0.4, each in a dated Arch snapshot of its stack, behind one `Required tests` job; the native and full-shell harnesses stay local.
+- Qt parity replays **6,560 complete-result calls** recorded from those suites inside real Quickshell. Its mutation check must reject a deliberately broken twelfth-kill condition. Tests fail on absent completion markers, runtime/load errors, or mismatches.
 - The native harness freezes the whole production candidate with unmodified `Ui` and `Commons` from the pinned release, then starts an isolated headless Sway session. It drives actual QML actions, a QtTest mouse event through a real card MouseArea, and native keyboard input, tests the full softlock sequence and 54-card conservation, extraction, classic reset/refill, victory, opening replacement, confirmation, modes, Escape/reopen preservation, live palette changes, four bar edges and larger fonts. Harness IPC/fixtures exist only in `test/`, not production.
 - Screenshots, logs and source-file hashes go under ignored `test-results/native/`. Tests stop only their own compositor/Quickshell/input processes. Runtime directories are local test artifacts. The old browser UI/server and browser tests were removed rather than shipping a dual UI.
 
@@ -113,4 +116,4 @@ The candidate passes local component and full-shell smoke testing, **not accepta
 
 Production: `manifest.json`, `BarWidget.qml`, `CannonButton.qml`, `engine.mjs`, `gridcannon-launch`, `gridcannon-close`, `gridcannon.desktop`.
 
-Tests: `test/engine.test.mjs`, `test/simulation.test.mjs`, `test/qt/`, `test/native/`, `test/full-shell/`.
+Tests: `test/engine.test.mjs`, `test/simulation.test.mjs`, `test/qt/`, `test/smoke/`, `test/native/`, `test/full-shell/`.

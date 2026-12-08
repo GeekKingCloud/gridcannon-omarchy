@@ -1,11 +1,12 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 BorderSurface {
   id: root
   property string text: ""
-  property color labelColor: Color.popups.text
+  property color labelColor: Commons.Color.popups.text
   property string detail: ""
   property bool legal: true
   property bool selected: false
@@ -15,7 +16,7 @@ BorderSurface {
   implicitWidth: label.implicitWidth + Style.space(18)
   implicitHeight: Style.space(30)
   color: selected || mouse.containsMouse ? Style.hoverFill : "transparent"
-  borderSpec: Border.flat(selected || legal ? Color.accent : Color.muted, Style.spacing.hairline)
+  borderSpec: Border.flat(selected || legal ? Commons.Color.accent : Commons.Color.muted, Style.spacing.hairline)
   opacity: quiet ? 0.55 : 1
   radius: Style.cornerRadius
   Accessible.role: Accessible.Button
@@ -40,7 +41,7 @@ BorderSurface {
       width: parent.width
       visible: text !== ""
       text: root.detail
-      color: Color.muted
+      color: Commons.Color.muted
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
       horizontalAlignment: Text.AlignHCenter

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "engine.mjs" as Engine
 
@@ -137,10 +138,10 @@ Panel {
   }
   function cardInk(card) {
     // Theme red, not the selection accent; black suits use readable theme ink.
-    if (!card || Engine.color(card) !== "red") return Color.popups.text
-    var dark = Color.popups.background.hslLightness < 0.5
-    return Qt.hsla(Color.urgent.hslHue, Math.max(0.55, Color.urgent.hslSaturation),
-                   dark ? Math.max(0.68, Color.urgent.hslLightness) : Math.min(0.42, Color.urgent.hslLightness), 1)
+    if (!card || Engine.color(card) !== "red") return Commons.Color.popups.text
+    var dark = Commons.Color.popups.background.hslLightness < 0.5
+    return Qt.hsla(Commons.Color.urgent.hslHue, Math.max(0.55, Commons.Color.urgent.hslSaturation),
+                   dark ? Math.max(0.68, Commons.Color.urgent.hslLightness) : Math.min(0.42, Commons.Color.urgent.hslLightness), 1)
   }
   function cardDetail(id) {
     if (id < 9) return (id+1) + " · " + game.grid[id].length + (game.grid[id].length === 1 ? " card" : " cards")
@@ -169,7 +170,7 @@ Panel {
             height: width
             color: "transparent"
             border.width: 1
-            border.color: index === 4 ? Color.accent : root.barForeground
+            border.color: index === 4 ? Commons.Color.accent : root.barForeground
           }
         }
       }
@@ -215,7 +216,7 @@ Panel {
           Text {
             width: parent.width
             text: "Grid Cannon  ·  " + (root.game.mode === "revised" ? "Revised v2" : "Classic v1") + "  ·  " + Engine.kills(root.game) + "/12"
-            color: Color.popups.text
+            color: Commons.Color.popups.text
             font.family: Style.font.family
             font.pixelSize: Style.font.title
             wrapMode: Text.WordWrap
@@ -228,7 +229,7 @@ Panel {
               width: parent.width
               text: "Discard this game and start " + root.confirmation + "?"
               wrapMode: Text.WordWrap
-              color: Color.popups.text
+              color: Commons.Color.popups.text
               font.family: Style.font.family
               font.pixelSize: Style.font.body
             }
@@ -243,7 +244,7 @@ Panel {
             width: parent.width
             wrapMode: Text.WordWrap
             text: "Defeat all twelve royals. Play numbers on equal or lower cards, or empty spaces. A play fires the TWO intervening cards toward the royal at the opposite edge; the new card is the trigger, not payload.\n\nJack: any suit totals 11. Queen: same colour totals 12. King: same suit totals 13. The payload / health appears below each royal. Failed shots do nothing. Royal placement follows suit, colour, then highest neighbour; highlighted ties are your choice.\n\nRevised v2: optionally replace one opening card. Bank aces to extract an entire stack and jokers to reassign its top card (source, then destination). Blocked cards become armour only after all ploys are spent. Armour of 20 health (19 for a king), or exhausting cards and ploys, loses.\n\nClassic v1: aces/jokers reset stacks. A blocked card can become armour or Hard reset a stack, sending the drawn card to shame. Recycle after the deck empties: sacrifice the stack top to shame. Minimize shame.\n\nWhen no living royal remains, cycle to the next. A blocked hand is suspended while deploying that royal, then restored. A twelfth kill wins immediately.\n\nD draws · 1–9 plays grid · arrows/hjkl move cursor · Tab cycles available targets · Enter/Space activates · N new game · ? rules · Escape cancels, then closes.\n\nGridcannon by Tom Francis; armour idea by Chris Thursten. Full source and digital conventions in README."
-            color: Color.popups.text
+            color: Commons.Color.popups.text
             font.family: Style.font.family
             font.pixelSize: Style.font.body
           }
@@ -283,7 +284,7 @@ Panel {
             spacing: Style.spacing.sm
             Text {
               text: "Hand:"
-              color: Color.popups.text
+              color: Commons.Color.popups.text
               font.family: Style.font.family
               font.pixelSize: Style.font.body
             }
@@ -296,7 +297,7 @@ Panel {
             }
             Text {
               text: "Deck: " + root.game.deck.length + (root.game.mode === "revised" ? "   Aces: " + root.game.ploys.filter(c => c.rank === 1).length + "   Jokers: " + root.game.ploys.filter(c => c.rank === 0).length : "   Shame: " + root.game.shame.length)
-              color: Color.popups.text
+              color: Commons.Color.popups.text
               font.family: Style.font.family
               font.pixelSize: Style.font.body
             }
@@ -305,7 +306,7 @@ Panel {
             visible: !root.helpOpen && !root.confirmation
             width: parent.width
             text: root.notice || root.game.message
-            color: Color.popups.text
+            color: Commons.Color.popups.text
             font.family: Style.font.family
             font.pixelSize: Style.font.body
             wrapMode: Text.WordWrap
@@ -332,7 +333,7 @@ Panel {
             visible: !root.helpOpen && !root.confirmation
             width: parent.width
             text: "D draw · 1–9 grid · Tab/Enter select · ? rules · Esc close · Ctrl+Q quit"
-            color: Color.muted
+            color: Commons.Color.muted
             font.family: Style.font.family
             font.pixelSize: Style.font.caption
             wrapMode: Text.WordWrap
