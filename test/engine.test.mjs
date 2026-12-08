@@ -11,6 +11,9 @@ import {
   damage,
   lanes,
   kills,
+  label,
+  rankLabel,
+  suitLabel,
 } from "../engine.mjs";
 const c = (rank, suit = "S") => ({ rank, suit, id: `${suit}${rank}` });
 const r = (rank, suit = "S", armour = 0) => ({
@@ -256,6 +259,60 @@ test("armour requires blocked placement and no revised ploys, ranks base royals 
   s.grid[0] = [];
   assert.throws(() => act(s, { type: "armour", index: 0 }));
 });
+test("armour raises the payload a shot needs (Chris Thursten rule)", () => {
+  const s = fixture();
+  s.royals[0] = r(11, "S", 3);
+  s.grid[0] = [c(6)];
+  s.grid[3] = [c(5)];
+  s.pending = c(2);
+  assert.equal(act(s, { type: "place", index: 6 }).royals[0].dead, false);
+  s.grid[3] = [c(8)];
+  assert.equal(act(s, { type: "place", index: 6 }).royals[0].dead, true);
+});
+test("classic armour has no health threshold loss", () => {
+  const s = fixture("classic");
+  s.grid = s.grid.map(() => [c(10)]);
+  s.pending = c(9);
+  s.royals[0] = r(13, "S", 8);
+  const next = act(s, { type: "armour", index: 0 });
+  assert.equal(next.royals[0].armour, 17);
+  assert.equal(next.status, "playing");
+});
+test("out-of-phase and wrong-mode actions are rejected without mutating state", () => {
+  const setup = createGame("revised", [
+    ...deck().filter((c) => c.rank >= 11),
+    ...deck().filter((c) => c.rank < 11),
+  ]);
+  const mulligan = createGame("revised", deck());
+  const holding = fixture();
+  holding.pending = c(3);
+  holding.ploys = [c(1), c(0, "X")];
+  const blocked = fixture();
+  blocked.grid = blocked.grid.map(() => [c(10)]);
+  blocked.pending = c(3);
+  const classic = fixture("classic");
+  classic.ploys = [c(1), c(0, "X")];
+  for (const [state, action] of [
+    [setup, { type: "draw" }],
+    [setup, { type: "place", index: 0 }],
+    [setup, { type: "keep" }],
+    [mulligan, { type: "draw" }],
+    [mulligan, { type: "place", index: 0 }],
+    [holding, { type: "draw" }],
+    [holding, { type: "royal", index: 0 }],
+    [holding, { type: "armour", index: 0 }],
+    [blocked, { type: "reset", index: 0 }],
+    [holding, { type: "undo" }],
+    [classic, { type: "extract", index: 0 }],
+    [classic, { type: "move", from: 0, index: 1 }],
+    [classic, { type: "refill", index: 0 }],
+  ]) {
+    const before = structuredClone(state);
+    assert.throws(() => act(state, action), Error, JSON.stringify(action));
+    assert.deepEqual(state, before);
+  }
+  assert.throws(() => createGame("hard", deck()));
+});
 test("revised armour thresholds terminate at 20 or 19 for kings", () => {
   for (const [rank, armour, add, expected] of [
     [11, 5, 3, "playing"],
@@ -352,4 +409,16 @@ test("classic hard reset and empty-deck refill use distinct shame rules", () => 
     next.deck.map((c) => c.rank),
     [2, 4],
   );
+});
+
+test("card labels split into rank and suit and join back unchanged", () => {
+  for (const [card, rank, suit] of [[c(9, "H"), "9", "♥"], [c(10, "D"), "10", "♦"], [c(1, "S"), "A", "♠"],
+    [c(13, "C"), "K", "♣"], [{ rank: 0, suit: "X", id: "X0" }, "Joker", "✦"]]) {
+    assert.equal(rankLabel(card), rank);
+    assert.equal(suitLabel(card), suit);
+    assert.equal(label(card), rank + suit);
+  }
+  assert.equal(rankLabel(undefined), "Empty");
+  assert.equal(suitLabel(undefined), "");
+  assert.equal(label(undefined), "Empty");
 });

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "geekkingcloud.gridcannon",
   "name": "Grid Cannon",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "GeekKingCloud",
   "description": "Native card solitaire for Omarchy",
   "kinds": ["bar-widget"],

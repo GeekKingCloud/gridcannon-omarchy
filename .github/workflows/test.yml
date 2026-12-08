@@ -1,0 +1,88 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: Engine (10m)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Engine and simulation tests
+        run: npm test
+
+  qml:
+    name: QML smoke ${{ matrix.omarchy }} (20m)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Each Omarchy release with the Qt/Quickshell it shipped on, from a dated Arch snapshot.
+    container: archlinux:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - omarchy: v4.6.0
+            ref: 1b37ae97a9c2f52ed8ad156182f6b6505175d10e
+            archive: 2026/12/05  # Qt 6.12.1, Quickshell 0.3.2
+          - omarchy: v4.0.4
+            ref: c668141e9c42b13c80c9ca4ea108e11708c5e8a5
+            archive: 2026/09/16  # Qt 6.11.2, Quickshell 0.3.1
+
+    steps:
+      - name: Install Quickshell, Sway, Node and Python
+        run: |
+          echo 'Server = https://archive.archlinux.org/repos/${{ matrix.archive }}/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+          pacman -Syyuu --noconfirm --needed quickshell sway nodejs python git
+          # Containers lack CAP_SYS_NICE; exec of the capability-tagged binary is refused.
+          setcap -r /usr/bin/sway
+          # The workspace belongs to the runner user, not the container's root.
+          git config --global --add safe.directory '*'
+
+      - uses: actions/checkout@v6
+
+      - name: Check out Omarchy ${{ matrix.omarchy }}
+        uses: actions/checkout@v6
+        with:
+          repository: basecamp/omarchy
+          ref: ${{ matrix.ref }}
+          path: .omarchy
+
+      - name: Qt engine parity
+        run: python3 test/qt/run.py --mutation
+
+      - name: Widget and game popup smoke
+        run: python3 test/smoke/run.py .omarchy
+
+  required:
+    name: Required tests
+    runs-on: ubuntu-latest
+    needs:
+      - engine
+      - qml
+    if: always()
+    steps:
+      - name: Check required jobs
+        run: |
+          if [[ '${{ needs.engine.result }}' != 'success' ]]; then
+            echo 'engine failed'
+            exit 1
+          fi
+
+          if [[ '${{ needs.qml.result }}' != 'success' ]]; then
+            echo 'qml failed'
+            exit 1
+          fi
