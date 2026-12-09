@@ -42,14 +42,11 @@ home.mkdir()
 LOG = OUT / 'quickshell.log'
 # AF_UNIX socket paths are limited to 108 bytes; keep the runtime dir short.
 runtime = Path(tempfile.mkdtemp(prefix='gc-'))
-# Qt's OpenGL path on Mesa's software rasterizer, as a real shell draws; Qt
-# Quick's software backend places edges differently at fractional scales.
 env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), HOME=str(home), OMARCHY_PATH=str(TARGET),
            WLR_BACKENDS='headless', WLR_HEADLESS_OUTPUTS='1', WLR_RENDERER='pixman',
-           QT_QPA_PLATFORM='wayland', LIBGL_ALWAYS_SOFTWARE='1')
+           QT_QUICK_BACKEND='software', QT_QPA_PLATFORM='wayland')
 env.pop('WAYLAND_DISPLAY', None)
 env.pop('SWAYSOCK', None)
-env.pop('QT_QUICK_BACKEND', None)
 processes = []
 
 
@@ -164,8 +161,6 @@ try:
                                           stdout=log, stderr=subprocess.STDOUT))
     wait_for(lambda: 'Configuration Loaded' in LOG.read_text(), 'the bar widget to load')
     assert ipc('geekkingcloud.gridcannon', 'isOpen') == 'false'
-    # The bar mark, on a scale-1 monitor and below on a 1.5x one.
-    bar_marks = {'1x': check_bar_icon('bar-1x', 1)}
     ipc('test', 'fixture', 'start')
     ipc('geekkingcloud.gridcannon', 'open')
     popup = wait_for(lambda: (p := json.loads(ipc('test', 'popup')))['mapped'] and p, 'the game popup to map')
@@ -201,9 +196,27 @@ try:
     check_faces('compact-1.5x', 1.5)
     ipc('geekkingcloud.gridcannon', 'close')
     wait_for(lambda: not snapshot()['opened'], 'the popup to close')
-    bar_marks['1.5x'] = check_bar_icon('bar-1.5x', 1.5)
     time.sleep(.5)
     # QML warnings are "WARN scene"; plain WARNs are Commons probing an absent hyprctl.
+    problems = [line for line in LOG.read_text().splitlines() if ' ERROR' in line or 'WARN scene' in line]
+    assert not problems, '\n'.join(problems)
+    # The bar mark as the real shell draws it: Qt's OpenGL path (here on Mesa's
+    # software rasterizer), not Qt Quick's software backend, which places
+    # fractional-scale edges differently. A fresh shell, at 1x and then 1.5x.
+    shell = processes.pop()
+    shell.terminate()
+    shell.wait(timeout=10)
+    del env['QT_QUICK_BACKEND']
+    env['LIBGL_ALWAYS_SOFTWARE'] = '1'
+    LOG = OUT / 'quickshell-gl.log'
+    with LOG.open('w') as log:
+        processes.append(subprocess.Popen(['quickshell', '--no-color', '-p', str(WORK / 'shell.qml')], env=env,
+                                          stdout=log, stderr=subprocess.STDOUT))
+    wait_for(lambda: 'Configuration Loaded' in LOG.read_text(), 'the bar widget to load on OpenGL')
+    bar_marks = {}
+    for scale in (1, 1.5):
+        subprocess.run(['swaymsg', f'output * scale {scale}'], env=env, check=True, stdout=subprocess.DEVNULL)
+        bar_marks[f'{scale}x'] = check_bar_icon(f'bar-{scale}x', scale)
     problems = [line for line in LOG.read_text().splitlines() if ' ERROR' in line or 'WARN scene' in line]
     assert not problems, '\n'.join(problems)
     print(f'SMOKE_PASS ({SUPPORTED[head]}): bar widget and game popup loaded, played in compact and big mode at 1x and 1.5x with suits centred on ranks and a crisp bar mark {bar_marks}, switched between them and closed without QML errors')
