@@ -21,7 +21,7 @@ TARGET = Path(sys.argv[1]).resolve()
 PROTOCOL = Path(sys.argv[2]).resolve()
 PIN = 'c668141e9c42b13c80c9ca4ea108e11708c5e8a5'
 ID = 'geekkingcloud.gridcannon'
-FILES = ['manifest.json', 'BarWidget.qml', 'CannonButton.qml', 'engine.mjs']
+FILES = ['manifest.json', 'BarWidget.qml', 'CannonButton.qml', 'CardFace.qml', 'GridcannonMark.qml', 'engine.mjs']
 assert subprocess.check_output(['git', '-C', str(TARGET), 'rev-parse', 'HEAD'], text=True).strip() == PIN
 assert not subprocess.check_output(['git', '-C', str(TARGET), 'status', '--porcelain'], text=True).strip(), 'Use a clean pinned upstream checkout'
 OUT = ROOT/'test-results/full-shell'

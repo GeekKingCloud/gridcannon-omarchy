@@ -18,7 +18,7 @@ import sys
 import tempfile
 import time
 
-from ink import ink, inked_columns, vertical_extent
+from ink import components, ink, inked_columns, vertical_extent
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = Path(sys.argv[1]).resolve()
@@ -31,7 +31,7 @@ WORK = OUT / 'harness'
 (WORK / 'Plugin').mkdir(parents=True)
 for name in ['Commons', 'Ui']:
     shutil.copytree(TARGET / 'shell' / name, WORK / name)
-for name in ['manifest.json', 'BarWidget.qml', 'CannonButton.qml', 'CardFace.qml', 'engine.mjs']:
+for name in ['manifest.json', 'BarWidget.qml', 'CannonButton.qml', 'CardFace.qml', 'GridcannonMark.qml', 'engine.mjs']:
     shutil.copy(ROOT / name, WORK / 'Plugin' / name)
 shutil.copy(ROOT / 'test/native/shell.qml', WORK / 'shell.qml')
 subprocess.run(['node', str(ROOT / 'test/native/fixtures.mjs'), str(WORK / 'fixtures.json')], check=True)
@@ -109,6 +109,48 @@ def check_faces(label, dpr):
     assert deck_left - suit_right >= field_gap - 2 * scale, f'{label}: hand suit {deck_left - suit_right}px from Deck, counts {field_gap}px apart'
 
 
+def check_bar_icon(label, dpr):
+    """The bar mark is nine complete, equal outlined squares filling its icon box, as the compositor shows it."""
+    (OUT / 'bar').mkdir(exist_ok=True)
+    shot = wait_for(lambda: (b := json.loads(ipc('test', 'barWidget')))['dpr'] == dpr and b, f'the bar at scale {dpr}')
+    time.sleep(.5)  # The mark snaps to the pixel grid one event-loop turn after a move.
+    shot['file'] = str(OUT / 'bar' / f'{label}.png')
+    subprocess.run(['grim', '-s', str(dpr), shot['file']], env=env, check=True)
+    full = ink(shot['file'])
+    x0, y0 = int(shot['x'] * dpr), int(shot['y'] * dpr)
+    grid = [row[x0:x0 + int(shot['width'] * dpr) + 1] for row in full[y0:y0 + int(shot['height'] * dpr) + 1]]
+    boxes = components(grid)
+    picture = '\n'.join(''.join('#' if v >= .35 else '+' if v >= .1 else '.' for v in row) for row in grid)
+    found = f'{label}: {boxes}\n{picture}'
+    assert len(boxes) == 9, f'{label}: expected 9 squares, found {len(boxes)} ink blobs {boxes}'
+    size = boxes[0][2] - boxes[0][0]
+    lines = set()
+    for bx0, by0, bx1, by1 in boxes:
+        assert bx1 - bx0 == size and by1 - by0 == size, f'unequal or non-square cells, {found}'
+        # Every side complete: the outer ring of each box is fully inked.
+        ring = [grid[by0][x] for x in range(bx0, bx1)] + [grid[by1 - 1][x] for x in range(bx0, bx1)] \
+            + [grid[y][bx0] for y in range(by0, by1)] + [grid[y][bx1 - 1] for y in range(by0, by1)]
+        assert min(ring) >= .35, f'a square has a broken side, {found}'
+        # Each side's line width, read across the middle of the cell; hollow inside.
+        mid_y, mid_x = (by0 + by1) // 2, (bx0 + bx1) // 2
+        sides = [next((i for i in range(size) if grid[mid_y][bx0 + i] < .35), size),
+                 next((i for i in range(size) if grid[mid_y][bx1 - 1 - i] < .35), size),
+                 next((i for i in range(size) if grid[by0 + i][mid_x] < .35), size),
+                 next((i for i in range(size) if grid[by1 - 1 - i][mid_x] < .35), size)]
+        assert max(sides) < size, f'a square is filled, not outlined, {found}'
+        lines.update(sides)
+    assert len(lines) == 1, f'uneven line widths {lines}, {found}'
+    columns, rows = sorted({b[0] for b in boxes}), sorted({b[1] for b in boxes})
+    gaps = {b - a - size for a, b in zip(columns, columns[1:])} | {b - a - size for a, b in zip(rows, rows[1:])}
+    assert len(columns) == 3 and len(rows) == 3 and len(gaps) == 1, f'uneven gaps {gaps}, {found}'
+    # Most of the icon box (12 px in v4.6.0, an unscaled 16 px canvas in v4.0.4), a pixel short of it.
+    extent = columns[-1] + size - columns[0]
+    assert shot['span'] - 2 <= extent < shot['span'], f'{label}: mark spans {extent}px of its {shot["span"]}px box'
+    measured = {'cell': size, 'line': lines.pop(), 'gap': gaps.pop(), 'extent': extent, 'box': shot['span']}
+    (OUT / 'bar' / f'{label}.json').write_text(json.dumps(measured))
+    return measured
+
+
 try:
     with (OUT / 'sway.log').open('w') as log:
         processes.append(subprocess.Popen(['sway', '-c', str(OUT / 'sway.conf')], env=env,
@@ -160,7 +202,26 @@ try:
     # QML warnings are "WARN scene"; plain WARNs are Commons probing an absent hyprctl.
     problems = [line for line in LOG.read_text().splitlines() if ' ERROR' in line or 'WARN scene' in line]
     assert not problems, '\n'.join(problems)
-    print(f'SMOKE_PASS ({SUPPORTED[head]}): bar widget and game popup loaded, played in compact and big mode at 1x and 1.5x with suits centred on ranks, switched between them and closed without QML errors')
+    # The bar mark as the real shell draws it: Qt's OpenGL path (here on Mesa's
+    # software rasterizer), not Qt Quick's software backend, which places
+    # fractional-scale edges differently. A fresh shell, at 1x and then 1.5x.
+    shell = processes.pop()
+    shell.terminate()
+    shell.wait(timeout=10)
+    del env['QT_QUICK_BACKEND']
+    env['LIBGL_ALWAYS_SOFTWARE'] = '1'
+    LOG = OUT / 'quickshell-gl.log'
+    with LOG.open('w') as log:
+        processes.append(subprocess.Popen(['quickshell', '--no-color', '-p', str(WORK / 'shell.qml')], env=env,
+                                          stdout=log, stderr=subprocess.STDOUT))
+    wait_for(lambda: 'Configuration Loaded' in LOG.read_text(), 'the bar widget to load on OpenGL')
+    bar_marks = {}
+    for scale in (1, 1.5):
+        subprocess.run(['swaymsg', f'output * scale {scale}'], env=env, check=True, stdout=subprocess.DEVNULL)
+        bar_marks[f'{scale}x'] = check_bar_icon(f'bar-{scale}x', scale)
+    problems = [line for line in LOG.read_text().splitlines() if ' ERROR' in line or 'WARN scene' in line]
+    assert not problems, '\n'.join(problems)
+    print(f'SMOKE_PASS ({SUPPORTED[head]}): bar widget and game popup loaded, played in compact and big mode at 1x and 1.5x with suits centred on ranks and a crisp bar mark {bar_marks}, switched between them and closed without QML errors')
 finally:
     for p in reversed(processes):
         p.terminate()
