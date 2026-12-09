@@ -18,7 +18,7 @@ import sys
 import tempfile
 import time
 
-from ink import ink, inked_columns, vertical_extent
+from ink import components, ink, inked_columns, vertical_extent
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = Path(sys.argv[1]).resolve()
@@ -31,7 +31,7 @@ WORK = OUT / 'harness'
 (WORK / 'Plugin').mkdir(parents=True)
 for name in ['Commons', 'Ui']:
     shutil.copytree(TARGET / 'shell' / name, WORK / name)
-for name in ['manifest.json', 'BarWidget.qml', 'CannonButton.qml', 'CardFace.qml', 'engine.mjs']:
+for name in ['manifest.json', 'BarWidget.qml', 'CannonButton.qml', 'CardFace.qml', 'GridcannonMark.qml', 'engine.mjs']:
     shutil.copy(ROOT / name, WORK / 'Plugin' / name)
 shutil.copy(ROOT / 'test/native/shell.qml', WORK / 'shell.qml')
 subprocess.run(['node', str(ROOT / 'test/native/fixtures.mjs'), str(WORK / 'fixtures.json')], check=True)
@@ -42,11 +42,14 @@ home.mkdir()
 LOG = OUT / 'quickshell.log'
 # AF_UNIX socket paths are limited to 108 bytes; keep the runtime dir short.
 runtime = Path(tempfile.mkdtemp(prefix='gc-'))
+# Qt's OpenGL path on Mesa's software rasterizer, as a real shell draws; Qt
+# Quick's software backend places edges differently at fractional scales.
 env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), HOME=str(home), OMARCHY_PATH=str(TARGET),
            WLR_BACKENDS='headless', WLR_HEADLESS_OUTPUTS='1', WLR_RENDERER='pixman',
-           QT_QUICK_BACKEND='software', QT_QPA_PLATFORM='wayland')
+           QT_QPA_PLATFORM='wayland', LIBGL_ALWAYS_SOFTWARE='1')
 env.pop('WAYLAND_DISPLAY', None)
 env.pop('SWAYSOCK', None)
+env.pop('QT_QUICK_BACKEND', None)
 processes = []
 
 
@@ -109,6 +112,46 @@ def check_faces(label, dpr):
     assert deck_left - suit_right >= field_gap - 2 * scale, f'{label}: hand suit {deck_left - suit_right}px from Deck, counts {field_gap}px apart'
 
 
+def check_bar_icon(label, dpr):
+    """The bar mark is nine complete, equal outlined squares the size of a bar icon, as the compositor shows it."""
+    (OUT / 'bar').mkdir(exist_ok=True)
+    shot = wait_for(lambda: (b := json.loads(ipc('test', 'barWidget')))['dpr'] == dpr and b, f'the bar at scale {dpr}')
+    time.sleep(.5)  # The mark snaps to the pixel grid one event-loop turn after a move.
+    shot['file'] = str(OUT / 'bar' / f'{label}.png')
+    subprocess.run(['grim', '-s', str(dpr), shot['file']], env=env, check=True)
+    full = ink(shot['file'])
+    x0, y0 = int(shot['x'] * dpr), int(shot['y'] * dpr)
+    grid = [row[x0:x0 + int(shot['width'] * dpr) + 1] for row in full[y0:y0 + int(shot['height'] * dpr) + 1]]
+    boxes = components(grid)
+    found = f'{label}: {boxes}'
+    assert len(boxes) == 9, f'{label}: expected 9 squares, found {len(boxes)} ink blobs {boxes}'
+    size = boxes[0][2] - boxes[0][0]
+    lines = set()
+    for bx0, by0, bx1, by1 in boxes:
+        assert bx1 - bx0 == size and by1 - by0 == size, f'unequal or non-square cells, {found}'
+        # Every side complete: the outer ring of each box is fully inked.
+        ring = [grid[by0][x] for x in range(bx0, bx1)] + [grid[by1 - 1][x] for x in range(bx0, bx1)] \
+            + [grid[y][bx0] for y in range(by0, by1)] + [grid[y][bx1 - 1] for y in range(by0, by1)]
+        assert min(ring) >= .35, f'a square has a broken side, {found}'
+        # Each side's line width, read across the middle of the cell; hollow inside.
+        mid_y, mid_x = (by0 + by1) // 2, (bx0 + bx1) // 2
+        sides = [next((i for i in range(size) if grid[mid_y][bx0 + i] < .35), size),
+                 next((i for i in range(size) if grid[mid_y][bx1 - 1 - i] < .35), size),
+                 next((i for i in range(size) if grid[by0 + i][mid_x] < .35), size),
+                 next((i for i in range(size) if grid[by1 - 1 - i][mid_x] < .35), size)]
+        assert max(sides) < size, f'a square is filled, not outlined, {found}'
+        lines.update(sides)
+    assert len(lines) == 1, f'uneven line widths {lines}, {found}'
+    columns, rows = sorted({b[0] for b in boxes}), sorted({b[1] for b in boxes})
+    gaps = {b - a - size for a, b in zip(columns, columns[1:])} | {b - a - size for a, b in zip(rows, rows[1:])}
+    assert len(columns) == 3 and len(rows) == 3 and len(gaps) == 1, f'uneven gaps {gaps}, {found}'
+    extent = columns[-1] + size - columns[0]
+    assert 12 * dpr - 2 <= extent <= 12 * dpr, f'{label}: mark spans {extent}px, a bar icon {12 * dpr}px'
+    measured = {'cell': size, 'line': lines.pop(), 'gap': gaps.pop(), 'extent': extent}
+    (OUT / 'bar' / f'{label}.json').write_text(json.dumps(measured))
+    return measured
+
+
 try:
     with (OUT / 'sway.log').open('w') as log:
         processes.append(subprocess.Popen(['sway', '-c', str(OUT / 'sway.conf')], env=env,
@@ -121,6 +164,8 @@ try:
                                           stdout=log, stderr=subprocess.STDOUT))
     wait_for(lambda: 'Configuration Loaded' in LOG.read_text(), 'the bar widget to load')
     assert ipc('geekkingcloud.gridcannon', 'isOpen') == 'false'
+    # The bar mark, on a scale-1 monitor and below on a 1.5x one.
+    bar_marks = {'1x': check_bar_icon('bar-1x', 1)}
     ipc('test', 'fixture', 'start')
     ipc('geekkingcloud.gridcannon', 'open')
     popup = wait_for(lambda: (p := json.loads(ipc('test', 'popup')))['mapped'] and p, 'the game popup to map')
@@ -156,11 +201,12 @@ try:
     check_faces('compact-1.5x', 1.5)
     ipc('geekkingcloud.gridcannon', 'close')
     wait_for(lambda: not snapshot()['opened'], 'the popup to close')
+    bar_marks['1.5x'] = check_bar_icon('bar-1.5x', 1.5)
     time.sleep(.5)
     # QML warnings are "WARN scene"; plain WARNs are Commons probing an absent hyprctl.
     problems = [line for line in LOG.read_text().splitlines() if ' ERROR' in line or 'WARN scene' in line]
     assert not problems, '\n'.join(problems)
-    print(f'SMOKE_PASS ({SUPPORTED[head]}): bar widget and game popup loaded, played in compact and big mode at 1x and 1.5x with suits centred on ranks, switched between them and closed without QML errors')
+    print(f'SMOKE_PASS ({SUPPORTED[head]}): bar widget and game popup loaded, played in compact and big mode at 1x and 1.5x with suits centred on ranks and a crisp bar mark {bar_marks}, switched between them and closed without QML errors')
 finally:
     for p in reversed(processes):
         p.terminate()

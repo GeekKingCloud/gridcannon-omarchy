@@ -60,3 +60,24 @@ def vertical_extent(grid, x0, x1, threshold=.35):
 
 def inked_columns(grid, threshold=.35):
     return [x for x in range(len(grid[0])) if any(row[x] >= threshold for row in grid)]
+
+
+def components(grid, threshold=.35):
+    """Bounding boxes (x0, y0, x1, y1, exclusive ends) of 8-connected ink, top-left first."""
+    height, width, seen, boxes = len(grid), len(grid[0]), set(), []
+    for y in range(height):
+        for x in range(width):
+            if grid[y][x] < threshold or (x, y) in seen:
+                continue
+            stack, box = [(x, y)], [x, y, x + 1, y + 1]
+            seen.add((x, y))
+            while stack:
+                cx, cy = stack.pop()
+                box = [min(box[0], cx), min(box[1], cy), max(box[2], cx + 1), max(box[3], cy + 1)]
+                for nx in range(cx - 1, cx + 2):
+                    for ny in range(cy - 1, cy + 2):
+                        if 0 <= nx < width and 0 <= ny < height and (nx, ny) not in seen and grid[ny][nx] >= threshold:
+                            seen.add((nx, ny))
+                            stack.append((nx, ny))
+            boxes.append(tuple(box))
+    return sorted(boxes, key=lambda b: (b[1], b[0]))

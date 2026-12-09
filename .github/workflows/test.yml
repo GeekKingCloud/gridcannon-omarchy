@@ -43,10 +43,10 @@ jobs:
             archive: 2026/09/16  # Qt 6.11.2, Quickshell 0.3.1
 
     steps:
-      - name: Install Quickshell, Sway, Node and Python
+      - name: Install Quickshell, Sway, grim, Mesa, Node and Python
         run: |
           echo 'Server = https://archive.archlinux.org/repos/${{ matrix.archive }}/$repo/os/$arch' > /etc/pacman.d/mirrorlist
-          pacman -Syyuu --noconfirm --needed quickshell sway nodejs python git
+          pacman -Syyuu --noconfirm --needed quickshell sway grim mesa nodejs python git
           # Containers lack CAP_SYS_NICE; exec of the capability-tagged binary is refused.
           setcap -r /usr/bin/sway
           # The workspace belongs to the runner user, not the container's root.
