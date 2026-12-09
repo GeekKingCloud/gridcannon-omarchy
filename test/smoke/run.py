@@ -120,7 +120,8 @@ def check_bar_icon(label, dpr):
     x0, y0 = int(shot['x'] * dpr), int(shot['y'] * dpr)
     grid = [row[x0:x0 + int(shot['width'] * dpr) + 1] for row in full[y0:y0 + int(shot['height'] * dpr) + 1]]
     boxes = components(grid)
-    found = f'{label}: {boxes}'
+    picture = '\n'.join(''.join('#' if v >= .35 else '+' if v >= .1 else '.' for v in row) for row in grid)
+    found = f'{label}: {boxes}\n{picture}'
     assert len(boxes) == 9, f'{label}: expected 9 squares, found {len(boxes)} ink blobs {boxes}'
     size = boxes[0][2] - boxes[0][0]
     lines = set()
