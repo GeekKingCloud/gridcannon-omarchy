@@ -12,6 +12,7 @@ import qs.Commons as Commons
 // pixels, and the renderer dropped some squares' sides.
 Item {
   id: root
+  objectName: "gridcannon-mark"
 
   property color color: Commons.Color.foreground
   property color centreColor: Commons.Color.accent

@@ -110,7 +110,7 @@ def check_faces(label, dpr):
 
 
 def check_bar_icon(label, dpr):
-    """The bar mark is nine complete, equal outlined squares the size of a bar icon, as the compositor shows it."""
+    """The bar mark is nine complete, equal outlined squares filling its icon box, as the compositor shows it."""
     (OUT / 'bar').mkdir(exist_ok=True)
     shot = wait_for(lambda: (b := json.loads(ipc('test', 'barWidget')))['dpr'] == dpr and b, f'the bar at scale {dpr}')
     time.sleep(.5)  # The mark snaps to the pixel grid one event-loop turn after a move.
@@ -142,9 +142,10 @@ def check_bar_icon(label, dpr):
     columns, rows = sorted({b[0] for b in boxes}), sorted({b[1] for b in boxes})
     gaps = {b - a - size for a, b in zip(columns, columns[1:])} | {b - a - size for a, b in zip(rows, rows[1:])}
     assert len(columns) == 3 and len(rows) == 3 and len(gaps) == 1, f'uneven gaps {gaps}, {found}'
+    # Most of the icon box (12 px in v4.6.0, an unscaled 16 px canvas in v4.0.4), a pixel short of it.
     extent = columns[-1] + size - columns[0]
-    assert 12 * dpr - 2 <= extent <= 12 * dpr, f'{label}: mark spans {extent}px, a bar icon {12 * dpr}px'
-    measured = {'cell': size, 'line': lines.pop(), 'gap': gaps.pop(), 'extent': extent}
+    assert shot['span'] - 2 <= extent < shot['span'], f'{label}: mark spans {extent}px of its {shot["span"]}px box'
+    measured = {'cell': size, 'line': lines.pop(), 'gap': gaps.pop(), 'extent': extent, 'box': shot['span']}
     (OUT / 'bar' / f'{label}.json').write_text(json.dumps(measured))
     return measured
 
