@@ -102,16 +102,28 @@ Item {
       Repeater {
         model: 9
 
-        Rectangle {
+        Item {
+          id: square
           required property int index
+          readonly property color ink: index === 4 ? root.centreColor : root.color
+          readonly property real stroke: root.line / root.devScale
           x: (root.inset + index % 3 * (root.cell + root.gap)) / root.devScale
           y: (root.inset + Math.floor(index / 3) * (root.cell + root.gap)) / root.devScale
           width: root.cell / root.devScale
           height: width
-          color: "transparent"
-          antialiasing: false
-          border.width: root.line / root.devScale
-          border.color: index === 4 ? root.centreColor : root.color
+
+          // Four filled sides, not a bordered Rectangle: on Qt 6.11 (the
+          // v4.0.4 smoke at 1.5x) a bordered one here drew as a solid square.
+          Rectangle { width: parent.width; height: square.stroke; color: square.ink }
+          Rectangle { y: parent.height - square.stroke; width: parent.width; height: square.stroke; color: square.ink }
+          Rectangle { y: square.stroke; width: square.stroke; height: parent.height - 2 * square.stroke; color: square.ink }
+          Rectangle {
+            x: parent.width - square.stroke
+            y: square.stroke
+            width: square.stroke
+            height: parent.height - 2 * square.stroke
+            color: square.ink
+          }
         }
       }
     }
