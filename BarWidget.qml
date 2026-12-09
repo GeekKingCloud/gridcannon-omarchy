@@ -183,19 +183,11 @@ Panel {
       else if (code === Qt.RightButton) root.quitGame()
     }
     iconComponent: Component {
-      Grid {
-        columns: 3
-        spacing: 2
-        Repeater {
-          model: 9
-          Rectangle {
-            required property int index
-            width: (button.opticalSize-4)/3
-            height: width
-            color: "transparent"
-            border.width: 1
-            border.color: index === 4 ? Commons.Color.accent : root.barForeground
-          }
+      Item {
+        GridcannonMark {
+          anchors.fill: parent
+          color: root.barForeground
+          centreColor: Commons.Color.accent
         }
       }
     }

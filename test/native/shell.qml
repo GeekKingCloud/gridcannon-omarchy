@@ -129,6 +129,13 @@ ShellRoot {
       grab(status, "status", {counts:counts})
       return JSON.stringify(shots)
     }
+    // Where the bar widget sits in its window (the bar spans the output's top
+    // edge), for the smoke to find its icon in a compositor screenshot.
+    function barWidget(): string {
+      var at = game.mapToItem(null, 0, 0), mark = mouseDriver.findChild(game, "gridcannon-mark")
+      return JSON.stringify({x:at.x, y:at.y, width:game.width, height:game.height,
+                             dpr:game.QsWindow.window.devicePixelRatio, span:mark ? mark.span : 0})
+    }
     function text(value: string): void { game.shortcut(value) }
     function click(id: int): void {
       var item = findItem("gridcannon-cell-" + id)
